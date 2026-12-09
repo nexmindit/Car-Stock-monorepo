@@ -703,10 +703,14 @@ export const DailyStockSnapshotResponseSchema = z.object({
 // Monthly Purchases Report (new)
 // ============================================================================
 
+/** Which stock date places a vehicle in a month: วันรับเข้า (ARRIVAL) or วันสั่งซื้อ (ORDER). */
+export const MonthlyPurchasesDateBasisSchema = z.enum(['ARRIVAL', 'ORDER']);
+
 export const MonthlyPurchasesQuerySchema = z.object({
   year: z.coerce.number().int().min(2000).max(3000),
   month: z.coerce.number().int().min(1).max(12),
   vehicleType: VehicleTypeSchema.optional(),
+  dateBasis: MonthlyPurchasesDateBasisSchema.optional(),
 });
 
 export const MonthlyPurchasesItemSchema = z.object({
@@ -716,7 +720,7 @@ export const MonthlyPurchasesItemSchema = z.object({
   vin: z.string(),
   engineNumber: z.string(),
   orderDate: z.string().nullable(),
-  arrivalDate: z.string(),
+  arrivalDate: z.string().nullable(),
   receivedFrom: z.string(),
   priceNet: z.number(),
   priceVat: z.number(),
@@ -736,6 +740,7 @@ export const MonthlyPurchasesResponseSchema = z.object({
     endDate: z.string(),
   }),
   vehicleType: VehicleTypeSchema.optional(),
+  dateBasis: MonthlyPurchasesDateBasisSchema,
   items: z.array(MonthlyPurchasesItemSchema),
   summary: z.object({
     totalVehicles: z.number(),

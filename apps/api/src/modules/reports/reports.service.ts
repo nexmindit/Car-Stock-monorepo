@@ -1731,8 +1731,12 @@ export async function getMonthlyPurchasesReport(params: {
   year: number;
   month: number;
   vehicleType?: VehicleType;
+  /** Which date places a vehicle in the month: วันรับเข้า (default) or วันสั่งซื้อ. */
+  dateBasis?: 'ARRIVAL' | 'ORDER';
 }) {
   const { year, month, vehicleType } = params;
+  const dateBasis = params.dateBasis === 'ORDER' ? 'ORDER' : 'ARRIVAL';
+  const dateField = dateBasis === 'ORDER' ? 'orderDate' : 'arrivalDate';
 
   // Half-open interval: [startDate, endDate)
   const startDate = new Date(year, month - 1, 1, 0, 0, 0, 0);
@@ -1740,7 +1744,7 @@ export async function getMonthlyPurchasesReport(params: {
 
   const where: Record<string, unknown> = {
     deletedAt: null,
-    arrivalDate: { gte: startDate, lt: endDate },
+    [dateField]: { gte: startDate, lt: endDate },
   };
   if (vehicleType) {
     where.vehicleModel = { type: vehicleType };
@@ -1752,7 +1756,7 @@ export async function getMonthlyPurchasesReport(params: {
       vehicleModel: { select: { brand: true, model: true, variant: true, type: true } },
       sale: { include: { customer: { select: { name: true } } } },
     },
-    orderBy: { arrivalDate: 'asc' },
+    orderBy: { [dateField]: 'asc' },
   });
 
   // ผู้จัดซื้อ = the user who keyed the stock in. Stock has no createdBy column;
@@ -1776,7 +1780,8 @@ export async function getMonthlyPurchasesReport(params: {
       vin: s.vin,
       engineNumber: s.engineNumber || '-',
       orderDate: s.orderDate ? s.orderDate.toISOString() : null,
-      arrivalDate: s.arrivalDate ? s.arrivalDate.toISOString() : new Date(0).toISOString(),
+      // null when listed by วันสั่งซื้อ and the vehicle has not arrived yet
+      arrivalDate: s.arrivalDate ? s.arrivalDate.toISOString() : null,
       receivedFrom: s.receivedFrom || '-',
       priceNet: net,
       priceVat: vat,
@@ -1815,6 +1820,7 @@ export async function getMonthlyPurchasesReport(params: {
       endDate: endDate.toISOString(),
     },
     vehicleType,
+    dateBasis,
     items,
     summary: {
       totalVehicles: items.length,

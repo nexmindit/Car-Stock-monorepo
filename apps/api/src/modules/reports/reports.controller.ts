@@ -855,6 +855,7 @@ export const reportRoutes = new Elysia({ prefix: '/reports' })
         year,
         month,
         vehicleType: query.vehicleType as any,
+        dateBasis: query.dateBasis,
       });
 
       set.status = 200;
@@ -866,6 +867,7 @@ export const reportRoutes = new Elysia({ prefix: '/reports' })
         year: t.String(),
         month: t.String(),
         vehicleType: t.Optional(t.String()),
+        dateBasis: t.Optional(t.Union([t.Literal('ARRIVAL'), t.Literal('ORDER')])),
       }),
       detail: {
         tags: ['Reports'],

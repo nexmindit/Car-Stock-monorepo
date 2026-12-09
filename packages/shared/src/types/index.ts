@@ -230,9 +230,12 @@ import type {
   CampaignSubsidySchema,
   DailyStockSnapshotModelSchema,
   DailyStockSnapshotResponseSchema,
+  MonthlyPurchasesDateBasisSchema,
   MonthlyPurchasesItemSchema,
   MonthlyPurchasesResponseSchema,
 } from '../schemas';
+
+export type MonthlyPurchasesDateBasis = z.infer<typeof MonthlyPurchasesDateBasisSchema>;
 
 export type DailyStockSnapshotModel = z.infer<typeof DailyStockSnapshotModelSchema>;
 export type DailyStockSnapshotResponse = z.infer<typeof DailyStockSnapshotResponseSchema>;

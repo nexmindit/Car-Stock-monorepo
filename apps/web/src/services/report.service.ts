@@ -284,12 +284,14 @@ class ReportService {
     year: number;
     month: number;
     vehicleType?: string;
+    dateBasis?: 'ARRIVAL' | 'ORDER';
   }): Promise<MonthlyPurchasesResponse> {
     const qs = new URLSearchParams({
       year: String(params.year),
       month: String(params.month),
     });
     if (params.vehicleType) qs.append('vehicleType', params.vehicleType);
+    if (params.dateBasis) qs.append('dateBasis', params.dateBasis);
     const url = `/api/reports/monthly-purchases?${qs.toString()}`;
     const response = await api.get<ApiResponse<MonthlyPurchasesResponse>>(url);
     if (!response.success || !response.data) {
@@ -302,12 +304,14 @@ class ReportService {
     year: number;
     month: number;
     vehicleType?: string;
+    dateBasis?: 'ARRIVAL' | 'ORDER';
   }): Promise<Blob> {
     const qs = new URLSearchParams({
       year: String(params.year),
       month: String(params.month),
     });
     if (params.vehicleType) qs.append('vehicleType', params.vehicleType);
+    if (params.dateBasis) qs.append('dateBasis', params.dateBasis);
     const url = `/api/pdf/monthly-purchases?${qs.toString()}`;
     return api.getBlob(url);
   }

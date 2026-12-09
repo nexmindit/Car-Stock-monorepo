@@ -1,5 +1,6 @@
 import { VEHICLE_TYPE_LABELS } from '@car-stock/shared/constants';
 import type {
+  MonthlyPurchasesDateBasis,
   MonthlyPurchasesItem,
   MonthlyPurchasesResponse,
   VehicleType,
@@ -47,14 +48,16 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [vehicleType, setVehicleType] = useState<VehicleType | ''>('');
+  const [dateBasis, setDateBasis] = useState<MonthlyPurchasesDateBasis>('ARRIVAL');
 
   const { data, isLoading, error } = useQuery<MonthlyPurchasesResponse>({
-    queryKey: ['monthly-purchases', year, month, vehicleType],
+    queryKey: ['monthly-purchases', year, month, vehicleType, dateBasis],
     queryFn: () =>
       reportService.getMonthlyPurchasesReport({
         year,
         month,
         vehicleType: vehicleType || undefined,
+        dateBasis,
       }),
   });
 
@@ -67,7 +70,7 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
       แชชซี่ส์: i.vin,
       เลขเครื่อง: i.engineNumber,
       วันที่สั่งซื้อ: i.orderDate ? i.orderDate.split('T')[0] : '-',
-      วันที่รับเข้า: i.arrivalDate.split('T')[0],
+      วันที่รับเข้า: i.arrivalDate ? i.arrivalDate.split('T')[0] : '-',
       รับจาก: i.receivedFrom,
       'ราคาก่อน VAT': i.priceNet,
       VAT: i.priceVat,
@@ -81,8 +84,8 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
 
     try {
       const [sedan, pickup] = await Promise.all([
-        reportService.getMonthlyPurchasesReport({ year, month, vehicleType: 'SEDAN' }),
-        reportService.getMonthlyPurchasesReport({ year, month, vehicleType: 'PICKUP' }),
+        reportService.getMonthlyPurchasesReport({ year, month, vehicleType: 'SEDAN', dateBasis }),
+        reportService.getMonthlyPurchasesReport({ year, month, vehicleType: 'PICKUP', dateBasis }),
       ]);
       exportMultiSheet({
         sheets: [
@@ -104,6 +107,7 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
         year,
         month,
         vehicleType: vehicleType || undefined,
+        dateBasis,
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -139,7 +143,9 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
       <div className="p-6">
         <div className="mb-6">
           <h1 className="text-2xl font-bold text-gray-900">รายงานรายการซื้อประจำเดือน</h1>
-          <p className="text-gray-600 mt-1">รายการรถที่รับเข้าภายในเดือนที่เลือก</p>
+          <p className="text-gray-600 mt-1">
+            {dateBasis === 'ORDER' ? 'รายการรถที่สั่งซื้อภายในเดือนที่เลือก' : 'รายการรถที่รับเข้าภายในเดือนที่เลือก'}
+          </p>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4 mb-6 print-hide">
@@ -167,6 +173,17 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
                     {MONTH_NAMES_TH[m - 1]}
                   </option>
                 ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-medium">อ้างอิงวันที่:</label>
+              <select
+                value={dateBasis}
+                onChange={(e) => setDateBasis(e.target.value as MonthlyPurchasesDateBasis)}
+                className="border border-gray-300 rounded-md px-3 py-1.5 text-sm"
+              >
+                <option value="ARRIVAL">วันรับเข้า</option>
+                <option value="ORDER">วันสั่งซื้อ</option>
               </select>
             </div>
             <div className="flex items-center gap-2">
@@ -263,7 +280,7 @@ export function MonthlyPurchasesReportPage(): React.ReactElement {
                   <td className="px-2 py-1 font-mono">{i.vin}</td>
                   <td className="px-2 py-1 font-mono">{i.engineNumber}</td>
                   <td className="px-2 py-1">{i.orderDate?.split('T')[0] ?? '-'}</td>
-                  <td className="px-2 py-1">{i.arrivalDate.split('T')[0]}</td>
+                  <td className="px-2 py-1">{i.arrivalDate?.split('T')[0] ?? '-'}</td>
                   <td className="px-2 py-1">{i.receivedFrom}</td>
                   <td className="px-2 py-1 text-right">{i.priceNet.toLocaleString()}</td>
                   <td className="px-2 py-1 text-right">{i.priceVat.toLocaleString()}</td>

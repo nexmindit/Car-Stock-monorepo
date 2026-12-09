@@ -1711,6 +1711,7 @@ export const pdfRoutes = new Elysia({ prefix: '/pdf' })
         year,
         month,
         vehicleType: query.vehicleType as any,
+        dateBasis: query.dateBasis,
       });
       const header = await getCompanyHeader();
       if (!header.logoBase64) header.logoBase64 = pdfService.getLogoBase64();
@@ -1718,12 +1719,13 @@ export const pdfRoutes = new Elysia({ prefix: '/pdf' })
       const items = report.items.map((i) => ({
         ...i,
         orderDate: i.orderDate ? i.orderDate.split('T')[0] : '-',
-        arrivalDate: i.arrivalDate.split('T')[0],
+        arrivalDate: i.arrivalDate ? i.arrivalDate.split('T')[0] : '-',
       }));
 
       const pdfBuffer = await pdfService.generateMonthlyPurchasesReportPdf({
         header,
         period: report.period,
+        dateBasisLabel: report.dateBasis === 'ORDER' ? 'วันสั่งซื้อ' : 'วันรับเข้า',
         items,
         summary: report.summary,
       });
@@ -1738,6 +1740,7 @@ export const pdfRoutes = new Elysia({ prefix: '/pdf' })
         year: t.String(),
         month: t.String(),
         vehicleType: t.Optional(t.String()),
+        dateBasis: t.Optional(t.Union([t.Literal('ARRIVAL'), t.Literal('ORDER')])),
       }),
       detail: {
         tags: ['Documents'],
