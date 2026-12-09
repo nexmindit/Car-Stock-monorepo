@@ -56,22 +56,19 @@ export type DeliveryTotalInput = {
 
 /**
  * รวมเงินออกรถ — mode-dependent (customer / sales-record rules).
- * - CASH: totalAmount − deposit + registration (คงเหลือ − เงินจอง + ค่าจดทะเบียน)
- * - FINANCE/MIXED: down − downDiscount + insurance + act + registration
+ * - CASH: totalAmount − deposit + fees (คงเหลือ − เงินจอง + ประกัน + พรบ + จดทะเบียน)
+ * - FINANCE/MIXED: down − downDiscount + fees
+ *
+ * Buyer fees (ประกันชั้น 1 / พรบ. / จดทะเบียน) are paid at delivery in both modes,
+ * so every fee row printed above รวมเงินออกรถ is part of the total.
  */
 export function computeDeliveryTotal(input: DeliveryTotalInput): number {
   const financed = input.paymentMode === 'FINANCE' || input.paymentMode === 'MIXED';
+  const fees = n(input.insuranceFee) + n(input.compulsoryInsuranceFee) + n(input.registrationFee);
   if (!financed) {
-    return Math.max(0, n(input.totalAmount) - n(input.deposit) + n(input.registrationFee));
+    return Math.max(0, n(input.totalAmount) - n(input.deposit) + fees);
   }
-  return Math.max(
-    0,
-    n(input.downPayment) -
-      n(input.downPaymentDiscount) +
-      n(input.insuranceFee) +
-      n(input.compulsoryInsuranceFee) +
-      n(input.registrationFee)
-  );
+  return Math.max(0, n(input.downPayment) - n(input.downPaymentDiscount) + fees);
 }
 
 export function computeFinanceSheet(input: FinanceEngineInput): FinanceEngineResult {

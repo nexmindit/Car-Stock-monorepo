@@ -104,7 +104,7 @@ describe('computeThankYouFinancials — ODS ขอบคุณ formulas', () => 
     expect(r.totalDelivery).toBe(168_600);
   });
 
-  test('CASH รวมเงินออกรถ = remaining - deposit + registration (คงเหลือ − จอง + จดทะเบียน)', () => {
+  test('CASH รวมเงินออกรถ = remaining - deposit + fees (คงเหลือ − จอง + ค่าธรรมเนียม)', () => {
     const r = computeThankYouFinancials({
       sellingPrice: 1_000_000,
       carDiscount: 50_000,
@@ -118,7 +118,7 @@ describe('computeThankYouFinancials — ODS ขอบคุณ formulas', () => 
     expect(r.totalDelivery).toBe(930_000);
   });
 
-  test('CASH totalDelivery ignores downPayment/insurance/act when not financed', () => {
+  test('CASH totalDelivery ignores downPayment but adds insurance/act', () => {
     const r = computeThankYouFinancials({
       sellingPrice: 500_000,
       carDiscount: 0,
@@ -130,8 +130,26 @@ describe('computeThankYouFinancials — ODS ขอบคุณ formulas', () => 
       termMonths: 0,
       isFinanced: false,
     });
-    // remaining 500k − deposit 0 (not down + insurance/act)
-    expect(r.totalDelivery).toBe(500_000);
+    // remaining 500k − deposit 0 + insurance 25,000 + act 600 (down payment not used)
+    expect(r.totalDelivery).toBe(525_600);
+  });
+
+  // Reported letter SL-2026-0039: printed 153,000 — ค่าพรบ. 670 was missing from the total.
+  test('CASH SL-2026-0039: 161500 − 10000 + พรบ 670 + จดทะเบียน 1500 = 153670', () => {
+    const r = computeThankYouFinancials({
+      sellingPrice: 161_500,
+      carDiscount: 10_000,
+      downPayment: 0,
+      deposit: 0,
+      insurance: 0,
+      actInsurance: 670,
+      registrationFee: 1_500,
+      interestRatePercentPerYear: 0,
+      termMonths: 0,
+      isFinanced: false,
+    });
+    expect(r.remaining).toBe(151_500);
+    expect(r.totalDelivery).toBe(153_670);
   });
 
   test('CASH totalDelivery adds registrationFee', () => {

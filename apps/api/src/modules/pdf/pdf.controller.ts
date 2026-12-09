@@ -416,7 +416,7 @@ export const pdfRoutes = new Elysia({ prefix: '/pdf' })
         sale.stock?.expectedSalePrice
       );
       // เงินดาวน์ = sale.downPayment only. เงินจอง = depositAmount (own row).
-      // CASH รวมเงินออกรถ = คงเหลือ − เงินจอง + จดทะเบียน; FINANCE = ดาวน์ − ส่วนลดดาวน์ + fees.
+      // CASH รวมเงินออกรถ = คงเหลือ − เงินจอง + fees; FINANCE = ดาวน์ − ส่วนลดดาวน์ + fees.
       const downPayment = Number(sale.downPayment ?? 0);
       const deposit = Number(sale.depositAmount ?? 0);
       const financials = computeThankYouFinancials({

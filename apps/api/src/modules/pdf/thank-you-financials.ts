@@ -12,7 +12,7 @@ import { computeDeliveryTotal, resolveSaleCarPrice } from '@car-stock/shared/fin
  * is the outstanding balance (totalAmount + fees − paid). We must derive it here.
  *
  * NOTE on "รวมเงินออกรถ" (mode-dependent, same as FinanceSheet / sales-record):
- * - CASH: คงเหลือ − เงินจอง + ค่าจดทะเบียน
+ * - CASH: คงเหลือ − เงินจอง + ประกัน + พรบ + จดทะเบียน
  * - FINANCE/MIXED: เงินดาวน์ − ส่วนลดดาวน์ + ประกัน + พรบ + จดทะเบียน
  */
 export interface ThankYouFinancialsInput {
@@ -45,7 +45,7 @@ export interface ThankYouFinancials {
   remaining: number;
   /**
    * รวมเงินออกรถ:
-   * - cash: remaining − deposit + registration
+   * - cash: remaining − deposit + insurance + act + registration
    * - finance: down − downDiscount + insurance + act + registration
    */
   totalDelivery: number;

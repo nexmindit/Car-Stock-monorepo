@@ -154,7 +154,7 @@ describe('computeFinanceSheet', () => {
     expect(row?.source).toBe('manual');
   });
 
-  test('CASH delivery_total = totalAmount - deposit + registration (คงเหลือ − จอง + จดทะเบียน)', () => {
+  test('CASH delivery_total = totalAmount - deposit + fees (คงเหลือ − จอง + ค่าธรรมเนียม)', () => {
     const result = computeFinanceSheet({
       paymentMode: 'CASH',
       carPrice: 1_000_000,
@@ -168,7 +168,7 @@ describe('computeFinanceSheet', () => {
     expect(row?.source).toBe('auto');
   });
 
-  test('CASH delivery_total adds registrationFee only (not insurance/act)', () => {
+  test('CASH delivery_total adds insurance + act + registration fees', () => {
     const result = computeFinanceSheet({
       paymentMode: 'CASH',
       carPrice: 500_000,
@@ -182,8 +182,27 @@ describe('computeFinanceSheet', () => {
       customLines: [],
     });
     const row = result.rows.find((r) => r.key === 'delivery_total');
-    // 500_000 − 0 + 4_000 (insurance/act stay out of CASH delivery)
-    expect(row?.amount).toBe(504_000);
+    // 500_000 − 0 + 25_000 + 600 + 4_000
+    expect(row?.amount).toBe(529_600);
+  });
+
+  // SL-2026-0039: letter printed 153,000 — พรบ. 670 was listed but left out of the total.
+  test('CASH SL-2026-0039: 161500 − 10000 discount + 670 act + 1500 registration = 153670', () => {
+    const result = computeFinanceSheet({
+      paymentMode: 'CASH',
+      carPrice: 161_500,
+      values: {
+        car_discount: 10_000,
+        deposit: 0,
+        insurance_fee: 0,
+        compulsory_insurance_fee: 670,
+        registration_fee: 1_500,
+      },
+      editedKeys: [],
+      customLines: [],
+    });
+    const row = result.rows.find((r) => r.key === 'delivery_total');
+    expect(row?.amount).toBe(153_670);
   });
 
   test('CASH Maynie: 539900 − 20000 discount − 10000 deposit + 4000 registration = 513900', () => {
