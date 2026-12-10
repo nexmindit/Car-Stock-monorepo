@@ -23,6 +23,7 @@ import {
   formatThaiDate,
   numberToThaiText,
   resolveThankYouLetterDate,
+  engineOrMotorNumberText,
   vehicleCardEngineNo,
 } from './helpers';
 import { pdfService } from './pdf.service';
@@ -155,7 +156,7 @@ function transformCar(stock: any): CarInfo {
   return {
     brand: stock?.vehicleModel?.brand || '-',
     model: stock?.vehicleModel?.model || '-',
-    engineNo: stock?.engineNumber || stock?.motorNumber1 || '-',
+    engineNo: engineOrMotorNumberText(stock),
     chassisNo: stock?.vin || '-', // VIN is the chassis number
     color: stock?.exteriorColor || '-',
     type: 'รถยนต์ไฟฟ้า',

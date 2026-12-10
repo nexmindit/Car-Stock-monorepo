@@ -112,6 +112,14 @@ describe('Vehicle card HTML print', () => {
     }
   });
 
+  it('stacks two motor numbers as two lines inside the engine box', async () => {
+    const html = await pdfService.renderVehicleCardHtml({
+      ...cardData,
+      car: { ...cardData.car, engineNo: 'MOT-FRONT\nMOT-REAR' },
+    });
+    expect(html).toContain('<div class="l">MOT-FRONT</div><div class="l">MOT-REAR</div>');
+  });
+
   it('keeps the valid parts of a saved layout when one entry is stale or invalid', async () => {
     savedLayout = {
       offsetX: 2,

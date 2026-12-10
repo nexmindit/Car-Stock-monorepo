@@ -301,22 +301,36 @@ export function safeString(value: string | null | undefined, defaultValue: strin
   return value || defaultValue;
 }
 
-/**
- * Engine slot on the vehicle card. EV/hybrid stock often has no engine number;
- * print the motor number in that box instead of "-".
- */
-export function vehicleCardEngineNo(stock: {
+interface EngineAndMotorNumbers {
   engineNumber?: string | null;
   motorNumber1?: string | null;
   motorNumber2?: string | null;
-}): string {
-  const filled = (value?: string | null) => {
-    const trimmed = value?.trim();
-    return trimmed ? trimmed : '';
-  };
-  return (
-    filled(stock.engineNumber) || filled(stock.motorNumber1) || filled(stock.motorNumber2) || '-'
-  );
+}
+
+/**
+ * The number(s) that identify a car's drive unit on documents: the engine
+ * number when it has one, otherwise every motor number on file (a dual-motor
+ * EV has two). Empty when nothing is recorded.
+ */
+export function engineOrMotorNumbers(stock: EngineAndMotorNumbers | null | undefined): string[] {
+  const filled = (value?: string | null) => value?.trim() || '';
+  const engine = filled(stock?.engineNumber);
+  if (engine) return [engine];
+  return [filled(stock?.motorNumber1), filled(stock?.motorNumber2)].filter(Boolean);
+}
+
+/** Engine/motor number for running text: both motor numbers joined by " / ". */
+export function engineOrMotorNumberText(stock: EngineAndMotorNumbers | null | undefined): string {
+  return engineOrMotorNumbers(stock).join(' / ') || '-';
+}
+
+/**
+ * Engine slot on the vehicle card. EV/hybrid stock often has no engine number;
+ * print the motor number(s) in that box instead of "-". Two motor numbers are
+ * separated by a newline — the card stacks them as two lines in the one box.
+ */
+export function vehicleCardEngineNo(stock: EngineAndMotorNumbers): string {
+  return engineOrMotorNumbers(stock).join('\n') || '-';
 }
 
 /**

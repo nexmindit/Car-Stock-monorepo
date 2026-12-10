@@ -383,7 +383,22 @@ export default function VehicleCardLayoutPage() {
                         color: values[key] ? '#000' : '#9ca3af',
                       }}
                     >
-                      {values[key] || VEHICLE_CARD_FIELDS[key]}
+                      {values[key]?.includes('\n')
+                        ? // Two motor numbers: stacked half-height lines, same as the print.
+                          values[key].split('\n').map((line) => (
+                            <div
+                              key={line}
+                              className="whitespace-nowrap overflow-hidden"
+                              style={{
+                                height: `${VEHICLE_CARD_FIELD_HEIGHT / 2}mm`,
+                                lineHeight: `${VEHICLE_CARD_FIELD_HEIGHT / 2}mm`,
+                                fontSize: '0.72em',
+                              }}
+                            >
+                              {line}
+                            </div>
+                          ))
+                        : values[key] || VEHICLE_CARD_FIELDS[key]}
                     </div>
                   );
                 })}
@@ -475,7 +490,7 @@ export default function VehicleCardLayoutPage() {
                       <span
                         className={`truncate max-w-[9rem] ${values[key] ? 'text-gray-500' : 'text-gray-300 italic'}`}
                       >
-                        {values[key] || 'ว่าง'}
+                        {values[key]?.replace('\n', ' / ') || 'ว่าง'}
                       </span>
                     </button>
                   </li>

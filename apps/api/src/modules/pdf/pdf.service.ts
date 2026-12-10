@@ -809,6 +809,8 @@ export class PdfService {
       key,
       ...layout.fields[key],
       value: values[key],
+      // A value with a newline (two motor numbers) is stacked inside the one box.
+      lines: values[key].includes('\n') ? values[key].split('\n') : undefined,
     }));
     return {
       header: data.header,

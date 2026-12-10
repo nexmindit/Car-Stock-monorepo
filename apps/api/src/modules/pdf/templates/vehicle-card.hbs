@@ -26,8 +26,16 @@
       color: #000;
       background: transparent;
     }
+    /* Two values in one box (dual-motor EV): two half-height lines, smaller type. */
+    .ovl .f .l {
+      height: 3.3mm;
+      line-height: 3.3mm;
+      font-size: 0.72em;
+      white-space: nowrap;
+      overflow: hidden;
+    }
   </style>
   {{#each fields}}
-  <div class="f f-{{key}}" style="top: {{y}}mm; left: {{x}}mm; width: {{w}}mm; text-align: {{align}};{{#if bold}} font-weight: bold;{{/if}}{{#if fontSize}} font-size: {{fontSize}}px;{{/if}}">{{value}}</div>
+  <div class="f f-{{key}}" style="top: {{y}}mm; left: {{x}}mm; width: {{w}}mm; text-align: {{align}};{{#if bold}} font-weight: bold;{{/if}}{{#if fontSize}} font-size: {{fontSize}}px;{{/if}}">{{#if lines}}{{#each lines}}<div class="l">{{this}}</div>{{/each}}{{else}}{{value}}{{/if}}</div>
   {{/each}}
 </div>
