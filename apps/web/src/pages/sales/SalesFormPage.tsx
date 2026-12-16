@@ -1,7 +1,8 @@
 import { resolveSaleCarPrice, sumCustomCustomerCharges } from '@car-stock/shared/finance';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { FinanceSheet } from '../../components/finance/FinanceSheet';
+import { FinanceSheet, type FinanceSheetValue } from '../../components/finance/FinanceSheet';
+import { applyCarPrice } from '../../components/finance/financeSheetHelpers';
 import {
   salesService,
   type CreateSaleData,
@@ -68,6 +69,39 @@ interface FormData {
   freebiesSnapshot: string;
   financeEditedKeys: string[];
   customLines: SaleFinanceCustomLine[];
+}
+
+function mergeFinance(prev: FormData, patch: FinanceSheetValue): FormData {
+  return {
+    ...prev,
+    ...patch,
+    totalAmount: Number(patch.totalAmount ?? prev.totalAmount) || 0,
+    depositAmount: Number(patch.depositAmount ?? prev.depositAmount) || 0,
+    downPayment: Number(patch.downPayment ?? prev.downPayment) || 0,
+    financeAmount: Number(patch.financeAmount ?? prev.financeAmount) || 0,
+    financeProvider: patch.financeProvider ?? prev.financeProvider ?? '',
+    carDiscount: Number(patch.carDiscount ?? prev.carDiscount) || 0,
+    downPaymentDiscount: Number(patch.downPaymentDiscount ?? prev.downPaymentDiscount) || 0,
+    insuranceFee: Number(patch.insuranceFee ?? prev.insuranceFee) || 0,
+    compulsoryInsuranceFee:
+      Number(patch.compulsoryInsuranceFee ?? prev.compulsoryInsuranceFee) || 0,
+    registrationFee: Number(patch.registrationFee ?? prev.registrationFee) || 0,
+    salesCommission: Number(patch.salesCommission ?? prev.salesCommission) || 0,
+    salesExpense: Number(patch.salesExpense ?? prev.salesExpense) || 0,
+    financeCommission: Number(patch.financeCommission ?? prev.financeCommission) || 0,
+    interestRate: Number(patch.interestRate ?? prev.interestRate) || 0,
+    numberOfTerms: Number(patch.numberOfTerms ?? prev.numberOfTerms) || 0,
+    monthlyInstallment: Number(patch.monthlyInstallment ?? prev.monthlyInstallment) || 0,
+    paymentMode: patch.paymentMode ?? prev.paymentMode,
+    financeEditedKeys: patch.financeEditedKeys ?? prev.financeEditedKeys,
+    customLines: patch.customLines ?? prev.customLines,
+  };
+}
+
+/** Picked list price (model or Stock); a missing price leaves the money fields alone. */
+function withCarPrice(prev: FormData, price: unknown): FormData {
+  const carPrice = Number(price) || 0;
+  return carPrice > 0 ? mergeFinance(prev, applyCarPrice(prev, carPrice)) : prev;
 }
 
 export default function SalesFormPage() {
@@ -304,11 +338,7 @@ export default function SalesFormPage() {
         setPriceModalOpen(true);
       } else {
         // Fallback: auto-fill from stock expectedSalePrice
-        setFormData((prev) => ({
-          ...prev,
-          stockId: value,
-          totalAmount: stock.expectedSalePrice || prev.totalAmount,
-        }));
+        setFormData((prev) => withCarPrice(prev, stock.expectedSalePrice));
       }
     } else {
       setFormData((prev) => ({
@@ -321,17 +351,9 @@ export default function SalesFormPage() {
   const handlePriceSourceSelect = (source: PriceSource) => {
     if (!pendingStock) return;
 
-    if (source === 'model') {
-      setFormData((prev) => ({
-        ...prev,
-        totalAmount: Number(pendingStock.vehicleModel.price) || prev.totalAmount,
-      }));
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        totalAmount: pendingStock.expectedSalePrice || prev.totalAmount,
-      }));
-    }
+    const price =
+      source === 'model' ? pendingStock.vehicleModel.price : pendingStock.expectedSalePrice;
+    setFormData((prev) => withCarPrice(prev, price));
     setPendingStock(null);
   };
 
@@ -349,11 +371,7 @@ export default function SalesFormPage() {
   );
 
   const handleModelSelect = (value: string, option?: SearchSelectOption<VehicleModel>) => {
-    setFormData((prev) => ({
-      ...prev,
-      vehicleModelId: value,
-      totalAmount: option?.data ? Number(option.data.price) || prev.totalAmount : prev.totalAmount,
-    }));
+    setFormData((prev) => withCarPrice({ ...prev, vehicleModelId: value }, option?.data?.price));
   };
 
   const validateForm = (): boolean => {
@@ -688,34 +706,7 @@ export default function SalesFormPage() {
               value={formData}
               canEditDiscounts={canDiscount}
               canEditDealerFields={canDiscount}
-              onChange={(patch) =>
-                setFormData((prev) => ({
-                  ...prev,
-                  ...patch,
-                  totalAmount: Number(patch.totalAmount ?? prev.totalAmount) || 0,
-                  depositAmount: Number(patch.depositAmount ?? prev.depositAmount) || 0,
-                  downPayment: Number(patch.downPayment ?? prev.downPayment) || 0,
-                  financeAmount: Number(patch.financeAmount ?? prev.financeAmount) || 0,
-                  financeProvider: patch.financeProvider ?? prev.financeProvider ?? '',
-                  carDiscount: Number(patch.carDiscount ?? prev.carDiscount) || 0,
-                  downPaymentDiscount:
-                    Number(patch.downPaymentDiscount ?? prev.downPaymentDiscount) || 0,
-                  insuranceFee: Number(patch.insuranceFee ?? prev.insuranceFee) || 0,
-                  compulsoryInsuranceFee:
-                    Number(patch.compulsoryInsuranceFee ?? prev.compulsoryInsuranceFee) || 0,
-                  registrationFee: Number(patch.registrationFee ?? prev.registrationFee) || 0,
-                  salesCommission: Number(patch.salesCommission ?? prev.salesCommission) || 0,
-                  salesExpense: Number(patch.salesExpense ?? prev.salesExpense) || 0,
-                  financeCommission: Number(patch.financeCommission ?? prev.financeCommission) || 0,
-                  interestRate: Number(patch.interestRate ?? prev.interestRate) || 0,
-                  numberOfTerms: Number(patch.numberOfTerms ?? prev.numberOfTerms) || 0,
-                  monthlyInstallment:
-                    Number(patch.monthlyInstallment ?? prev.monthlyInstallment) || 0,
-                  paymentMode: patch.paymentMode ?? prev.paymentMode,
-                  financeEditedKeys: patch.financeEditedKeys ?? prev.financeEditedKeys,
-                  customLines: patch.customLines ?? prev.customLines,
-                }))
-              }
+              onChange={(patch) => setFormData((prev) => mergeFinance(prev, patch))}
             />
 
             {errors.totalAmount && (

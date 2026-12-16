@@ -1,4 +1,9 @@
-import type { FinanceEngineInput, FinanceEngineResult } from '@car-stock/shared/finance';
+import {
+  type FinanceEngineInput,
+  type FinanceEngineResult,
+  computeFinanceSheet,
+  withResetKey,
+} from '@car-stock/shared/finance';
 import type { PaymentMode, SaleFinanceCustomLine } from '../../services/sales.service';
 
 /** Sale-like money fields + finance overrides used by the sheet. */
@@ -77,4 +82,13 @@ export function engineInputToSheetValue(
     financeEditedKeys: engineInput.editedKeys,
     customLines: engineInput.customLines as SaleFinanceCustomLine[],
   };
+}
+
+/**
+ * Set ราคารถ from a picked list price. Goes through the engine so totalAmount is
+ * net of carDiscount — ราคารถ is later rebuilt as totalAmount + carDiscount.
+ */
+export function applyCarPrice(value: SaleLikeForEngine, carPrice: number): FinanceSheetValue {
+  const input = withResetKey(saleToEngineInput(value, carPrice), 'total_amount');
+  return engineInputToSheetValue(value, input, computeFinanceSheet(input));
 }
