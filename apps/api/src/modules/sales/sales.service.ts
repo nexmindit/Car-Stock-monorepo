@@ -1,6 +1,11 @@
 import { db } from '../../lib/db';
 import { CreateSaleSchema, UpdateSaleSchema, SaleFilterSchema } from '@car-stock/shared/schemas';
-import { NUMBER_PREFIXES } from '@car-stock/shared/constants';
+import {
+  NUMBER_PREFIXES,
+  SALE_STATUS_TRANSITIONS,
+  saleTransitionNeedsCancelPermission,
+} from '@car-stock/shared/constants';
+import type { SaleStatus } from '@car-stock/shared/types';
 import { authService } from '../auth/auth.service';
 import { campaignFormulasService } from '../campaigns/campaign-formulas.service';
 import { campaignDay } from '../../lib/campaignDate';
@@ -32,6 +37,12 @@ const toNumberOrNull = (val: Decimal | number | null | undefined): number | null
 
 /** A car can be sold from stock or straight off demo duty (dealers sell demo units). */
 const SELLABLE_STOCK_STATUSES: StockStatus[] = ['AVAILABLE', 'DEMO'];
+/** Back on the lot: a leftover soldDate would freeze its interest and days-in-stock. */
+const RELEASED_STOCK = {
+  status: 'AVAILABLE' as StockStatus,
+  soldDate: null,
+  actualSalePrice: null,
+};
 const isSellableStockStatus = (status: StockStatus) => SELLABLE_STOCK_STATUSES.includes(status);
 
 /**
@@ -1003,48 +1014,43 @@ export class SalesService {
   /**
    * Update sale status
    */
-  async updateSaleStatus(id: string, status: string, notes: string | undefined, currentUser: any) {
+  async updateSaleStatus(id: string, status: SaleStatus, notes: string | undefined, currentUser: any) {
     // Check permission - use SALE_STATUS_UPDATE for general status changes
     if (!authService.hasPermission(currentUser.role, 'SALE_STATUS_UPDATE')) {
       throw new ForbiddenError();
     }
 
-    // Cancellation requires SALE_CANCEL permission (ADMIN only)
-    if (status === 'CANCELLED') {
-      if (!authService.hasPermission(currentUser.role, 'SALE_CANCEL')) {
-        throw new ForbiddenError('Only admin can cancel sales');
-      }
-    }
-
     // Check if sale exists
     const existingSale = await db.sale.findUnique({
       where: { id },
-      select: { id: true, status: true, stockId: true, remainingAmount: true, reservedDate: true, deliveryDate: true },
+      select: {
+        id: true,
+        status: true,
+        stockId: true,
+        remainingAmount: true,
+        reservedDate: true,
+        deliveryDate: true,
+        stock: { select: { vin: true } },
+      },
     });
 
     if (!existingSale) {
       throw new NotFoundError('Sale');
     }
 
-    // Cannot change status of cancelled or completed sale
+    // Cancelling, or reopening a completed sale, is ADMIN only
+    if (
+      saleTransitionNeedsCancelPermission(existingSale.status, status) &&
+      !authService.hasPermission(currentUser.role, 'SALE_CANCEL')
+    ) {
+      throw new ForbiddenError('Only admin can cancel or reopen sales');
+    }
+
     if (existingSale.status === 'CANCELLED') {
       throw new BadRequestError('Cannot change status of cancelled sale');
     }
-    if (existingSale.status === 'COMPLETED') {
-      throw new BadRequestError('Cannot change status of completed sale');
-    }
 
-    // Enforce valid status transitions
-    const validTransitions: Record<string, string[]> = {
-      RESERVED: ['PREPARING', 'CANCELLED'],
-      PREPARING: ['DELIVERED', 'CANCELLED'],
-      DELIVERED: ['COMPLETED', 'CANCELLED'],
-      COMPLETED: [],
-      CANCELLED: [],
-    };
-
-    const allowed = validTransitions[existingSale.status] || [];
-    if (!allowed.includes(status)) {
+    if (!SALE_STATUS_TRANSITIONS[existingSale.status].includes(status)) {
       throw new BadRequestError(
         `ไม่สามารถเปลี่ยนสถานะจาก ${existingSale.status} เป็น ${status} ได้`
       );
@@ -1071,6 +1077,13 @@ export class SalesService {
     }
     if (status === 'COMPLETED') {
       updateData.completedDate = new Date();
+    }
+    // Both ways out of a sale (cancel, reopen) give the car back
+    const releasesStock =
+      status === 'CANCELLED' || (existingSale.status === 'COMPLETED' && status === 'RESERVED');
+    if (releasesStock) {
+      updateData.completedDate = null;
+      updateData.stockId = null;
     }
 
     // All mutations in a single transaction
@@ -1112,14 +1125,10 @@ export class SalesService {
               actualSalePrice: updated.totalAmount,
             },
           });
-        } else if (status === 'CANCELLED') {
+        } else if (releasesStock) {
           await tx.stock.update({
             where: { id: existingSale.stockId },
-            data: { status: 'AVAILABLE' },
-          });
-          await tx.sale.update({
-            where: { id },
-            data: { stockId: null },
+            data: RELEASED_STOCK,
           });
         }
       }
@@ -1146,6 +1155,7 @@ export class SalesService {
             fromStatus: existingSale.status,
             toStatus: status,
             notes,
+            ...(releasesStock && existingSale.stock && { releasedVin: existingSale.stock.vin }),
           },
         },
       });
@@ -1194,9 +1204,7 @@ export class SalesService {
       if (existingSale.stockId) {
         await tx.stock.update({
           where: { id: existingSale.stockId },
-          data: {
-            status: 'AVAILABLE',
-          },
+          data: RELEASED_STOCK,
         });
       }
 

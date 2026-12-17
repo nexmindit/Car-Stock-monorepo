@@ -1,4 +1,9 @@
 import { describe, it, expect } from 'bun:test';
+import {
+  PERMISSIONS,
+  SALE_STATUS_TRANSITIONS,
+  saleTransitionNeedsCancelPermission,
+} from '@car-stock/shared/constants';
 
 /**
  * Tests for sales status transition logic
@@ -29,21 +34,10 @@ interface StatusTransitionResult {
 // ===============================================
 
 /**
- * Valid status transitions for sales
- */
-const VALID_TRANSITIONS: Record<SaleStatus, SaleStatus[]> = {
-  RESERVED: ['PREPARING', 'CANCELLED'],
-  PREPARING: ['DELIVERED', 'CANCELLED'],
-  DELIVERED: ['COMPLETED', 'CANCELLED'],
-  COMPLETED: [],  // Terminal state
-  CANCELLED: [],  // Terminal state
-};
-
-/**
  * Check if a status transition is valid
  */
 function isValidTransition(fromStatus: SaleStatus, toStatus: SaleStatus): boolean {
-  return VALID_TRANSITIONS[fromStatus]?.includes(toStatus) ?? false;
+  return SALE_STATUS_TRANSITIONS[fromStatus]?.includes(toStatus) ?? false;
 }
 
 /**
@@ -79,14 +73,6 @@ function validateStatusTransition(
     return {
       allowed: false,
       error: 'Cannot change status of cancelled sale',
-    };
-  }
-
-  // Cannot change status of completed sale (except potentially to CANCELLED in some systems)
-  if (sale.status === 'COMPLETED') {
-    return {
-      allowed: false,
-      error: 'Cannot change status of completed sale',
     };
   }
 
@@ -187,14 +173,24 @@ describe('Sales Status Transitions - isValidTransition', () => {
     });
   });
 
-  describe('from terminal states', () => {
-    it('should NOT allow any transition from COMPLETED', () => {
-      expect(isValidTransition('COMPLETED', 'RESERVED')).toBe(false);
+  describe('from COMPLETED', () => {
+    it('should only allow reopening or cancelling', () => {
+      expect(isValidTransition('COMPLETED', 'RESERVED')).toBe(true);
+      expect(isValidTransition('COMPLETED', 'CANCELLED')).toBe(true);
       expect(isValidTransition('COMPLETED', 'PREPARING')).toBe(false);
       expect(isValidTransition('COMPLETED', 'DELIVERED')).toBe(false);
-      expect(isValidTransition('COMPLETED', 'CANCELLED')).toBe(false);
     });
 
+    it('should need the ADMIN-only cancel permission, unlike the normal flow', () => {
+      expect(PERMISSIONS.SALE_CANCEL).toEqual(['ADMIN']);
+      expect(saleTransitionNeedsCancelPermission('COMPLETED', 'RESERVED')).toBe(true);
+      expect(saleTransitionNeedsCancelPermission('COMPLETED', 'CANCELLED')).toBe(true);
+      expect(saleTransitionNeedsCancelPermission('RESERVED', 'CANCELLED')).toBe(true);
+      expect(saleTransitionNeedsCancelPermission('DELIVERED', 'COMPLETED')).toBe(false);
+    });
+  });
+
+  describe('from CANCELLED', () => {
     it('should NOT allow any transition from CANCELLED', () => {
       expect(isValidTransition('CANCELLED', 'RESERVED')).toBe(false);
       expect(isValidTransition('CANCELLED', 'PREPARING')).toBe(false);
@@ -241,11 +237,9 @@ describe('Sales Status Transitions - validateStatusTransition', () => {
     expect(result.error).toBe('Cannot change status of cancelled sale');
   });
 
-  it('should NOT allow any transition from COMPLETED', () => {
+  it('should allow cancelling a COMPLETED sale', () => {
     const sale: Sale = { id: '1', status: 'COMPLETED', stockId: 'stock-123' };
-    const result = validateStatusTransition(sale, 'CANCELLED');
-    expect(result.allowed).toBe(false);
-    expect(result.error).toBe('Cannot change status of completed sale');
+    expect(validateStatusTransition(sale, 'CANCELLED').allowed).toBe(true);
   });
 
   it('should NOT allow delivery without stock', () => {
@@ -309,8 +303,8 @@ describe('Sales Status Transitions - Full Scenario', () => {
     expect(result.allowed).toBe(true);
     sale.status = 'COMPLETED';
     
-    // Cannot transition from COMPLETED
-    result = validateStatusTransition(sale, 'RESERVED');
+    // Cannot step back into the pipeline from COMPLETED
+    result = validateStatusTransition(sale, 'DELIVERED');
     expect(result.allowed).toBe(false);
   });
 

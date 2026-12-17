@@ -2,6 +2,8 @@
 // Application Constants
 // ============================================
 
+import type { SaleStatus } from '../types';
+
 export const APP_NAME = 'VBeyond Car Sales';
 export const APP_VERSION = '1.0.0';
 
@@ -129,6 +131,22 @@ export const SALES_TYPE_LABELS = {
   NORMAL_SALES: 'ขายปกติ',
   FLEET_SALES: 'ขายฟลีท',
 } as const;
+
+/**
+ * Allowed sale status moves. Anything into CANCELLED, and reopening a COMPLETED
+ * sale, needs SALE_CANCEL (see saleTransitionNeedsCancelPermission).
+ */
+export const SALE_STATUS_TRANSITIONS: Record<SaleStatus, SaleStatus[]> = {
+  RESERVED: ['PREPARING', 'CANCELLED'],
+  PREPARING: ['DELIVERED', 'CANCELLED'],
+  DELIVERED: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: ['RESERVED', 'CANCELLED'],
+  CANCELLED: [],
+};
+
+export function saleTransitionNeedsCancelPermission(from: SaleStatus, to: SaleStatus): boolean {
+  return to === 'CANCELLED' || from === 'COMPLETED';
+}
 
 export const SALE_TYPE_LABELS = {
   RESERVATION_SALE: 'ขายผ่านการจอง',

@@ -1,3 +1,7 @@
+import {
+  SALE_STATUS_TRANSITIONS,
+  saleTransitionNeedsCancelPermission,
+} from '@car-stock/shared/constants';
 import { resolveSaleCarPrice, sumCustomCustomerCharges } from '@car-stock/shared/finance';
 import {
   AlertCircle,
@@ -264,7 +268,14 @@ export default function SalesDetailPage() {
   const handleStatusChange = async (newStatus: SaleStatus) => {
     if (!sale) return;
 
-    const confirmMsg = `คุณต้องการเปลี่ยนสถานะเป็น "${STATUS_LABELS[newStatus]}" หรือไม่?`;
+    const vin = sale.stock?.vin;
+    const releaseMsg = vin ? `\n\nรถ VIN ${vin} จะถูกปลดและกลับเป็นพร้อมขาย` : '';
+    const confirmMsg =
+      newStatus === 'CANCELLED'
+        ? `ยืนยันยกเลิกการขาย ${sale.saleNumber}? ยกเลิกแล้วย้อนกลับไม่ได้${releaseMsg}\n\nรายการรับเงินของใบนี้จะยังอยู่ ต้องจัดการแยก`
+        : sale.status === 'COMPLETED'
+          ? `ยืนยันถอย ${sale.saleNumber} กลับเป็น "จองแล้ว"?${releaseMsg}`
+          : `คุณต้องการเปลี่ยนสถานะเป็น "${STATUS_LABELS[newStatus]}" หรือไม่?`;
     if (!window.confirm(confirmMsg)) return;
 
     setUpdatingStatus(true);
@@ -506,20 +517,11 @@ export default function SalesDetailPage() {
   };
 
   const getNextStatuses = (currentStatus: SaleStatus): SaleStatus[] => {
-    // Updated status transitions - removed INQUIRY and QUOTED
-    const statusTransitions: Record<SaleStatus, SaleStatus[]> = {
-      RESERVED: ['PREPARING', 'CANCELLED'],
-      PREPARING: ['DELIVERED', 'CANCELLED'],
-      DELIVERED: ['COMPLETED', 'CANCELLED'],
-      COMPLETED: [],
-      CANCELLED: [],
-    };
-    const statuses = statusTransitions[currentStatus] || [];
-    // Only users with SALE_CANCEL permission can cancel sales
-    if (!canCancel) {
-      return statuses.filter((s) => s !== 'CANCELLED');
-    }
-    return statuses;
+    const statuses = SALE_STATUS_TRANSITIONS[currentStatus] || [];
+    // Only users with SALE_CANCEL permission can cancel or reopen sales
+    return canCancel
+      ? statuses
+      : statuses.filter((s) => !saleTransitionNeedsCancelPermission(currentStatus, s));
   };
 
   const getStatusIndex = (status: SaleStatus): number => {
@@ -676,7 +678,7 @@ export default function SalesDetailPage() {
         </div>
 
         {/* Status Actions */}
-        {canUpdateStatus && sale.status !== 'COMPLETED' && sale.status !== 'CANCELLED' && (
+        {canUpdateStatus && getNextStatuses(sale.status).length > 0 && (
           <div className="flex gap-2 mt-4 pt-4 border-t">
             {getNextStatuses(sale.status).map((nextStatus) => (
               <button
@@ -689,7 +691,11 @@ export default function SalesDetailPage() {
                     : 'bg-blue-100 text-blue-900 hover:bg-blue-200'
                 } disabled:opacity-50`}
               >
-                {nextStatus === 'CANCELLED' ? 'ยกเลิก' : `เปลี่ยนเป็น ${STATUS_LABELS[nextStatus]}`}
+                {nextStatus === 'CANCELLED'
+                  ? 'ยกเลิก'
+                  : sale.status === 'COMPLETED'
+                    ? 'ถอยกลับเป็นจองแล้ว'
+                    : `เปลี่ยนเป็น ${STATUS_LABELS[nextStatus]}`}
               </button>
             ))}
           </div>
